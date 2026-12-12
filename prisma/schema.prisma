@@ -1,0 +1,209 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Patient {
+  id                String    @id @default(uuid())
+  patientNumber     String    @unique
+  firstName         String
+  lastName          String
+  dateOfBirth       DateTime?
+  gender            String?
+  phone             String?
+  email             String?
+  bloodGroup        String?
+  address           String?
+  emergencyContact  String?
+  emergencyName     String?
+  emergencyPhone    String?
+  emergencyRelation String?
+  city              String?
+  state             String?
+  pincode           String?
+  allergies         String?
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  appointments Appointment[]
+  admissions   Admission[]
+  account      UserAccount?
+
+  @@index([firstName, lastName])
+  @@index([phone])
+  @@map("patients")
+}
+
+model Doctor {
+  id                String   @id @default(uuid())
+  doctorNumber      String   @unique
+  firstName         String
+  lastName          String
+  specialization    String
+  department        String
+  qualification     String?
+  phone             String?
+  email             String?  @unique
+  consultationFee   Decimal? @db.Decimal(10, 2)
+  availability      String   @default("AVAILABLE")
+  yearsOfExperience Int?
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  appointments Appointment[]
+  admissions   Admission[]
+
+  @@index([firstName, lastName])
+  @@index([department])
+  @@index([specialization])
+  @@index([isActive])
+  @@map("doctors")
+}
+
+model Appointment {
+  id                String @id @default(uuid())
+  appointmentNumber String @unique
+
+  patientId String
+  doctorId  String
+
+  scheduledAt DateTime
+  type        String   @default("OPD")
+  status      String   @default("SCHEDULED")
+  reason      String?
+  notes       String?
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor  Doctor  @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([patientId, scheduledAt])
+  @@index([doctorId, scheduledAt])
+  @@index([status, scheduledAt])
+  @@map("appointments")
+}
+
+model Ward {
+  id         String  @id @default(uuid())
+  name       String  @unique
+  department String
+  floor      String?
+  isActive   Boolean @default(true)
+
+  beds      Bed[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([department])
+  @@index([isActive])
+  @@map("wards")
+}
+
+model Bed {
+  id        String  @id @default(uuid())
+  bedNumber String
+  wardId    String
+  status    String  @default("AVAILABLE")
+  notes     String?
+
+  ward       Ward        @relation(fields: [wardId], references: [id], onDelete: Restrict)
+  admissions Admission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([wardId, bedNumber])
+  @@index([wardId, status])
+  @@map("beds")
+}
+
+model Admission {
+  id              String    @id @default(uuid())
+  admissionNumber String    @unique
+  patientId       String
+  doctorId        String
+  bedId           String
+  admissionType   String    @default("IPD")
+  status          String    @default("ADMITTED")
+  admittedAt      DateTime  @default(now())
+  dischargedAt    DateTime?
+  reason          String?
+  notes           String?
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor  Doctor  @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  bed     Bed     @relation(fields: [bedId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([patientId, status])
+  @@index([doctorId, status])
+  @@index([bedId, status])
+  @@index([status, admittedAt])
+  @@map("admissions")
+}
+
+model Department {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  code        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive])
+  @@map("departments")
+}
+
+model ModuleRecord {
+  id        String   @id @default(uuid())
+  module    String
+  title     String
+  status    String   @default("OPEN")
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([module, status, createdAt])
+  @@index([module, title])
+  @@map("module_records")
+}
+
+model UserAccount {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  name         String
+  passwordHash String
+  passwordResetTokenHash String? @unique
+  passwordResetExpiresAt DateTime?
+  role         String        @default("PATIENT")
+  patientId    String?       @unique
+  patient      Patient?      @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  sessions     UserSession[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@map("user_accounts")
+}
+
+model UserSession {
+  id        String      @id @default(uuid())
+  tokenHash String      @unique
+  userId    String
+  user      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime    @default(now())
+
+  @@index([userId, expiresAt])
+  @@map("user_sessions")
+}
